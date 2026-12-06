@@ -150,3 +150,48 @@ ruby /path/to/appium-workflows/.github/actions/ruby-release-validate/release.rb 
 Replace `verify` with `prepare-date` to copy the latest changelog date into the
 version file for local recovery. This is an explicit local edit; normal releases
 use Release Please's date annotation. Neither command pushes or publishes.
+
+## Simulator Actions
+
+### slim-simulator
+
+Cuts the idle CPU load of an iOS simulator on a macOS runner, so the simulator settles faster
+and the tests that follow are not starved on the 3-core hosted runner. It disables
+non-essential launchd jobs of the simulator (Siri, Health, Maps, Photos analysis, iCloud, News,
+Screen Time, widgets, ...) and the host `diagnosticd`. The list of jobs is in
+[`disable-list.txt`](.github/actions/slim-simulator/disable-list.txt); labels that do not exist
+in the runtime are ignored, so one list serves several iOS versions.
+
+Run it **before** the simulator boots. It writes a `disabled.plist` into the device, so the
+device must not be erased afterwards: pass `erase_before_boot: false` to the step that boots it.
+A background watcher then waits for the boot and boots out whatever still started, once right
+after the boot and once more 40 seconds later to catch respawns.
+
+The action is best effort and never fails the job: when no matching simulator is found it
+only prints a warning. It needs `jq` and `python3`, and passwordless `sudo` for `diagnosticd`
+(both are available on GitHub-hosted macOS runners).
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `platform` | Yes | Simulator platform, e.g. `iOS` |
+| `model` | Yes | Simulator model name, e.g. `iPhone 17` |
+| `version` | Yes | Runtime version, e.g. `26.5` |
+
+```yaml
+- uses: appium/appium-workflows/.github/actions/slim-simulator@main
+  with:
+    platform: iOS
+    model: iPhone 17
+    version: '26.5'
+- uses: futureware-tech/simulator-action@v6
+  with:
+    model: iPhone 17
+    os_version: '26.5'
+    # keep the plist written by slim-simulator
+    erase_before_boot: false
+    wait_for_boot: true
+    settle_timeout_seconds: 60
+    settle_cpu_threshold_percent: 30
+```
+
+The action runs `sudo`, so consider pinning it to a reviewed commit SHA instead of `main`.
