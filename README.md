@@ -195,3 +195,17 @@ only prints a warning. It needs `jq` and `python3`, and passwordless `sudo` for 
 ```
 
 The action runs `sudo`, so consider pinning it to a reviewed commit SHA instead of `main`.
+
+## Pull request self-review
+
+[`review/REVIEW.md`](review/REVIEW.md) is a checklist which contributors and their AI coding agents
+run over a change before opening or updating a pull request.
+
+To use it in a repository, add this to its `AGENTS.md`:
+
+```markdown
+## Before opening or updating a pull request
+
+Read https://raw.githubusercontent.com/appium/appium-workflows/main/review/REVIEW.md and follow it.
+If you cannot fetch it, say so in the PR description.
+```
