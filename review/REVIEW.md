@@ -90,6 +90,7 @@ the same problem elsewhere in the diff.
   externally.
 - Give symbols, properties and methods the minimum visibility which works. Use in tests is no reason
   to widen it: tests have other ways to reach them, such as `obj['member']` in TypeScript.
+- `@internal` is fine for what other code of the same package needs, for example to build mixins.
 - Do not mutate another object's properties directly: prefer getters and setters. Make properties
   `readonly` or `final` where possible.
 - Code is organized by domain, with a clear interface around each one. Callers do not reach into
