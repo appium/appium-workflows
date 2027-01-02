@@ -194,6 +194,25 @@ class Version {
 }
 
 /**
+ * Parses an `npm:<target>[@<range>]` alias specifier, or returns `null` for non-alias ranges.
+ * @param {string} range
+ * @returns {{targetName: string, targetRange: string}|null}
+ */
+function parseNpmAlias(range) {
+  if (typeof range !== 'string' || !range.startsWith('npm:')) {
+    return null;
+  }
+  const spec = range.slice(4);
+  if (!spec) {
+    return null;
+  }
+  const atIndex = spec.indexOf('@', 1);
+  const targetName = atIndex === -1 ? spec : spec.slice(0, atIndex);
+  const targetRange = atIndex === -1 ? '' : spec.slice(atIndex + 1);
+  return targetName ? {targetName, targetRange} : null;
+}
+
+/**
  * Resolves the exact version to pin a dependency to. The CI runner may not have installed it
  * (e.g. an optional dependency unsupported on this platform), so this falls back to asking the
  * registry for the highest version satisfying `range`, and to `range` itself as a last resort.
@@ -202,17 +221,27 @@ class Version {
  * @returns {Promise<string>}
  */
 async function resolveDependencyVersion(name, range) {
+  const alias = parseNpmAlias(range);
+  const formatVersion = (version) => (alias ? `npm:${alias.targetName}@${version}` : version);
+
   try {
-    const {version} = JSON.parse(await readFile(path.join(ROOT, 'node_modules', name, 'package.json'), 'utf8'));
-    return version;
+    const {version} = JSON.parse(
+      await readFile(path.join(ROOT, 'node_modules', ...name.split('/'), 'package.json'), 'utf8'),
+    );
+    return formatVersion(version);
   } catch {}
 
   try {
-    const {stdout} = await execNpm(['view', `${name}@${range}`, 'version', '--json']);
+    const viewSpec = alias
+      ? alias.targetRange
+        ? `${alias.targetName}@${alias.targetRange}`
+        : alias.targetName
+      : `${name}@${range}`;
+    const {stdout} = await execNpm(['view', viewSpec, 'version', '--json']);
     const parsed = JSON.parse(stdout);
     const resolved = Version.max(Array.isArray(parsed) ? parsed : [parsed]);
     if (resolved) {
-      return resolved;
+      return formatVersion(resolved);
     }
   } catch {}
 
